@@ -1,0 +1,33 @@
+name: Platform checks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install .
+      - run: rvm-cli setup --backend onnx-cpu --allow-install --json
+        env:
+          RVM_CLI_CACHE_DIR: ${{ runner.temp }}/rvm-cli-e2e
+      - if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        run: rvm-cli setup --backend coreml --size 1280x720 --allow-install --json
+        env:
+          RVM_CLI_CACHE_DIR: ${{ runner.temp }}/rvm-cli-e2e
+      - run: python -m unittest discover -s tests -v
+        env:
+          RVM_CLI_E2E_CACHE: ${{ runner.temp }}/rvm-cli-e2e
